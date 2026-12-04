@@ -8,16 +8,40 @@ files:
   - package.json
 asarUnpack:
   - node_modules/better-sqlite3/**/*
+afterPack: build/afterPack.cjs
+
+# Les données de la version installée sont dans :
+#   macOS   : ~/Library/Application Support/BelgeFolio
+#   Windows : %APPDATA%\BelgeFolio
+# (la version `npm run dev` utilise BelgeFolio-Dev, voir src/main/index.ts)
+
 mac:
   category: public.app-category.finance
+  icon: build/icon.png
+  # Pas de certificat Apple Developer : signature ad hoc faite par build/afterPack.cjs.
+  identity: null
+  hardenedRuntime: false
   target:
-    - dmg
-    - zip
+    - target: dmg
+      arch:
+        - arm64
+dmg:
+  artifactName: BelgeFolio-${version}-mac-${arch}.${ext}
+  title: BelgeFolio ${version}
+
 win:
+  icon: build/icon.png
   target:
-    - nsis
-    - portable
+    - target: nsis
+      arch:
+        - x64
 nsis:
+  artifactName: BelgeFolio-Setup-${version}.${ext}
   oneClick: false
+  perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: BelgeFolio
+  # Ne jamais supprimer le portefeuille de prod lors d'une désinstallation / mise à jour.
+  deleteAppDataOnUninstall: false

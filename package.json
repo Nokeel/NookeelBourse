@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "postinstall": "electron-builder install-app-deps",
     "package:mac": "npm run build && electron-builder --mac",
-    "package:win": "npm run build && electron-builder --win"
+    "package:win": "npm run build && electron-builder --win && electron-builder install-app-deps"
   },
   "dependencies": {
     "better-sqlite3": "^11.8.1",

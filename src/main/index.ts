@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage } from 'electron';
 import { join } from 'path';
 import { readFile, copyFile } from 'fs/promises';
+import { existsSync } from 'fs';
 import { PortfolioDatabase } from './db/database';
 import { YahooSyncService } from './services/yahooService';
 import { buildPortfolioAnalytics } from '@shared/portfolio/performanceEngine';
@@ -25,6 +26,15 @@ import {
 } from '@shared/types';
 import { matchPresetExposures } from '@shared/presets/etfExposures';
 
+// Séparation stricte des données :
+//  - version installée (prod) : <appData>/BelgeFolio
+//  - `npm run dev` (test)     : <appData>/BelgeFolio-Dev
+// Sans ça, le dev (nom "belgefolio") et la prod ("BelgeFolio") pointeraient vers le même
+// dossier sur macOS et Windows, dont les systèmes de fichiers ignorent la casse.
+const IS_DEV = !app.isPackaged;
+const APP_TITLE = IS_DEV ? 'BelgeFolio (DEV)' : 'BelgeFolio';
+app.setPath('userData', join(app.getPath('appData'), IS_DEV ? 'BelgeFolio-Dev' : 'BelgeFolio'));
+
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
@@ -39,7 +49,7 @@ function createTray(): void {
     `data:image/svg+xml;base64,${Buffer.from(svgIcon).toString('base64')}`
   );
   tray = new Tray(img.resize({ width: 16, height: 16 }));
-  tray.setToolTip('BelgeFolio — Suivi Bourse & Fiscalité Belge');
+  tray.setToolTip(`${APP_TITLE} — Suivi Bourse & Fiscalité Belge`);
   const menu = Menu.buildFromTemplate([
     {
       label: 'Ouvrir BelgeFolio',
@@ -76,7 +86,7 @@ function createWindow(): void {
     height: 900,
     minWidth: 1100,
     minHeight: 700,
-    title: 'BelgeFolio',
+    title: APP_TITLE,
     backgroundColor: '#090d16',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
@@ -102,7 +112,11 @@ function createWindow(): void {
   }
 }
 
-function seedIfEmpty(): void {
+// Charge le jeu de démo uniquement en dev, et seulement à la toute première création de la base,
+// pour qu'un portefeuille vidé volontairement reste vide au redémarrage.
+// La version installée démarre toujours vide (démo disponible via Paramètres).
+function seedDemoOnFirstRun(isNewDatabase: boolean): void {
+  if (!IS_DEV || !isNewDatabase) return;
   const accounts = db.getAccounts();
   if (accounts.length > 0) return;
   const demo = buildDemoDataset(new Date().toISOString().slice(0, 10));
@@ -362,8 +376,9 @@ function registerIpcHandlers(): void {
 
 app.whenReady().then(() => {
   const dbPath = join(app.getPath('userData'), 'belgefolio.db');
+  const isNewDatabase = !existsSync(dbPath);
   db = new PortfolioDatabase(dbPath);
-  seedIfEmpty();
+  seedDemoOnFirstRun(isNewDatabase);
   yahooService = new YahooSyncService(db, () => mainWindow);
   registerIpcHandlers();
   createWindow();
