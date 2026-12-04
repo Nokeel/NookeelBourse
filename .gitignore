@@ -1,0 +1,11 @@
+node_modules/
+dist-electron/
+release/
+out/
+*.log
+.DS_Store
+.env
+.env.*
+*.sqlite
+*.db
+.claude/settings.local.json
